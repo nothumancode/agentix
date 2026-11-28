@@ -57,10 +57,18 @@
             secrets = [ "GH_TOKEN" ];
           };
           claude = import ./modules/claude.nix { inherit pkgs wrap; };
+          cns = inputs.capnshell.packages.${system}.default;
           pi = import ./modules/pi.nix {
             inherit pkgs wrap;
             wit = inputs.wit.packages.${system}.default;
-            cns = inputs.capnshell.packages.${system}.default;
+            # The Darwin terminal test looks up ps to read the foreground process group.
+            cns =
+              if pkgs.stdenv.isDarwin then
+                cns.overrideAttrs (old: {
+                  nativeCheckInputs = old.nativeCheckInputs ++ [ pkgs.darwin.ps ];
+                })
+              else
+                cns;
           };
         in
         {
