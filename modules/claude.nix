@@ -13,8 +13,8 @@
 # `pkgs` must allow the unfree `claude-code` package.
 {
   pkgs,
+  wrap,
   lib ? pkgs.lib,
-  claude-code ? pkgs.claude-code,
 }:
 
 let
@@ -41,14 +41,6 @@ let
       async = true;
     };
 
-  corgi =
-    hook
-      ''if [ -n "''${CORGI_PANE:-}" ] && [ -n "''${CORGI_SOCKET:-}" ] && [ -x "''${CORGI_BIN:-}" ]; then "$CORGI_BIN" hook claude; fi''
-      {
-        timeout = 2;
-        statusMessage = "Reporting to Corgi";
-      };
-
   hooks = {
     Notification = [
       (
@@ -57,25 +49,11 @@ let
           matcher = "permission_prompt|idle_prompt|agent_needs_input|elicitation_dialog|elicitation_url_dialog";
         }
       )
-      corgi
     ];
     SessionEnd = [
       (tmuxState "clear")
-      corgi
     ];
     SessionStart = [
-      (
-        hook
-          ''if [ -f "$HOME/.claude/hooks/herdr-agent-state.sh" ]; then bash "$HOME/.claude/hooks/herdr-agent-state.sh" session; fi''
-          { timeout = 10; }
-        // {
-          matcher = "^(startup|resume|clear|compact|fork)$";
-        }
-      )
-      (hook "/bin/sh -c 'rex __internal session-start --agent claude 2>/dev/null || true'" {
-        timeout = 5;
-      })
-      corgi
       (
         hook (ifExecutable "$HOME/.local/bin/brain" "brief --hook") { timeout = 5; }
         // {
@@ -85,11 +63,9 @@ let
     ];
     Stop = [
       (tmuxState "done")
-      corgi
     ];
     UserPromptSubmit = [
       (tmuxState "working")
-      corgi
     ];
   }
   // lib.genAttrs [
@@ -100,7 +76,7 @@ let
     "PostToolUseFailure"
     "SubagentStart"
     "SubagentStop"
-  ] (_: [ corgi ]);
+  ];
 
   settings = {
     env = {
@@ -124,18 +100,12 @@ let
     model = "opus";
     disableClaudeAiConnectors = true;
     inherit hooks;
-    statusLine = {
-      type = "command";
-      command = ''mkdir -p "$HOME/.harp" && cat > "$HOME/.harp/claude-statusline.json.$$" && mv -f "$HOME/.harp/claude-statusline.json.$$" "$HOME/.harp/claude-statusline.json"'';
-    };
     enabledPlugins = {
       "turn-stats@claude-mods" = true;
       "async-compaction@claude-mods" = false;
       "midnight-mono@inline" = false;
       "efficiency@claude-mods" = true;
       "handoff@claude-mods" = true;
-      "output-shaper@claude-mods" = true;
-      "report-diet@claude-mods" = true;
     };
     extraKnownMarketplaces =
       lib.mapAttrs
@@ -146,8 +116,6 @@ let
           };
         })
         {
-          meta-vr = "meta-quest/agentic-tools";
-          thinking-partner = "thehumanworks/thinking-partner";
           claude-mods = "thehumanworks/claude-mods";
         };
     outputStyle = "Proactive";
@@ -172,7 +140,7 @@ let
         autoCompactWindow = 400000;
       };
     };
-    autoCompactWindow = 256000;
+    autoCompactWindow = 400000;
     askUserQuestionTimeout = "60s";
     pluginConfigs."agents-md@builtin".options.instructionFiles = "claude-md-or-agents-md";
     tui = "fullscreen";
@@ -217,7 +185,6 @@ let
       "**Trusted repo**: The git repository the agent started in (/Users/tomas/.claude/chats/2026-08-26) — no remotes configured, so no remote scope applies; this directory has no tracked files"
       "**Org-specific CLIs**: None configured"
     ];
-    voiceEnabled = false;
   };
 
   settingsJson = builtins.toJSON settings;
@@ -229,6 +196,12 @@ let
   globalConfigFile = pkgs.writeText "claude.json" (
     builtins.toJSON { hasCompletedOnboarding = true; }
   );
+  claude = wrap {
+    package = pkgs.claude-code;
+    project = "vault";
+    config = "prd";
+    secrets = [ "CLAUDE_CODE_OAUTH_TOKEN" ];
+  };
 in
 pkgs.writeShellApplication {
   name = "claude";
@@ -267,6 +240,6 @@ pkgs.writeShellApplication {
       export CLAUDE_CODE_PLUGIN_DIRS="$config_dir/mods/midnight-mono"
     fi
 
-    exec ${lib.getExe claude-code} "$@"
+    exec ${lib.getExe claude} "$@"
   '';
 }

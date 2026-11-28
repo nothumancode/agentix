@@ -27,6 +27,7 @@
           ...
         }:
         let
+          inherit (pkgs) lib;
           neovim =
             (nixvim.lib.evalNixvim {
               inherit system;
@@ -43,16 +44,28 @@
             secrets = [ "GH_TOKEN" ];
           };
           pi = import ./modules/pi.nix { inherit pkgs wrap; };
+          claude = import ./modules/claude.nix { inherit pkgs; };
         in
         {
+          _module.args.pkgs = import inputs.nixpkgs {
+            inherit system;
+            config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkgs) [ "claude-code" ];
+          };
           packages = {
-            inherit neovim tmux gh pi;
+            inherit
+              claude
+              neovim
+              tmux
+              gh
+              pi
+              ;
           };
           devShells.default = pkgs.mkShell {
             packages = with pkgs; [
               self'.packages.tmux
               self'.packages.neovim
 
+              self'.packages.claude
               self'.packages.pi
 
               # Shell
