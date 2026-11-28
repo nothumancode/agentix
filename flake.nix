@@ -24,10 +24,14 @@
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [
         "aarch64-darwin"
-        "x86_64-darwin"
         "aarch64-linux"
         "x86_64-linux"
       ];
+
+      flake.templates.default = {
+        path = ./examples/project;
+        description = "Use individual Agentix packages in a project shell";
+      };
 
       perSystem =
         {
@@ -56,8 +60,7 @@
           pi = import ./modules/pi.nix {
             inherit pkgs wrap;
             wit = inputs.wit.packages.${system}.default;
-            # capnshell has no build for every system (none for Intel macOS).
-            cns = inputs.capnshell.packages.${system}.default or null;
+            cns = inputs.capnshell.packages.${system}.default;
           };
         in
         {

@@ -1,0 +1,58 @@
+name: Build and cache Agentix
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cache:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-24.04
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+          - system: aarch64-darwin
+            runner: macos-15
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          extra_nix_config: |
+            extra-trusted-public-keys = ${{ vars.CACHIX_PUBLIC_KEY }}
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+        with:
+          name: agentix
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipPush: true
+
+      - name: Build the development shell and its packaged tools
+        run: |
+          nix flake check --no-build --no-update-lock-file
+          nix develop --no-update-lock-file --profile "$RUNNER_TEMP/agentix-shell" -c true
+
+      - name: Test the standalone package and composed shell
+        run: |
+          project="$RUNNER_TEMP/agentix-project"
+          mkdir "$project"
+          cd "$project"
+          nix flake init -t "$GITHUB_WORKSPACE"
+          nix flake lock --override-input agentix "path:$GITHUB_WORKSPACE"
+          nix run --no-update-lock-file . -- -V
+          nix develop --no-update-lock-file -c bash -ec 'tmux -V; gh --version; jq --version'
+
+      - name: Upload the tested shell and its dependencies
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: cachix push agentix "$RUNNER_TEMP/agentix-shell"

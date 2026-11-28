@@ -8,8 +8,46 @@ nix develop github:nothumancode/agentix   # or `nix develop` in a checkout
 nix run github:nothumancode/agentix#pi     # one tool without the shell
 ```
 
-The flake builds for `x86_64-linux`, `aarch64-linux` and `aarch64-darwin`. It also lists
-`x86_64-darwin`, which the pinned nixpkgs-unstable (26.11) no longer supports.
+Supported systems are Linux on x86-64 and ARM64, and macOS on Apple Silicon.
+
+## Use the binary cache
+
+With Nix and the Cachix CLI installed, configure each new machine once:
+
+```sh
+cachix use agentix
+nix develop github:nothumancode/agentix
+```
+
+Nix downloads matching builds from `https://agentix.cachix.org`. A fresh machine still
+downloads the shell and its dependencies. For faster Modal startup, run
+`nix develop --profile /opt/agentix-shell -c true` from the pinned Agentix checkout
+when building the image. Keep the profile and its Nix store paths in the image.
+The tools read Doppler credentials at launch.
+
+## Use Agentix in another project
+
+**One tool.** Run the configured tmux without entering a shell:
+
+```sh
+nix run github:nothumancode/agentix#tmux -- -V
+```
+
+**A composed shell.** In an empty project directory, create a flake from the
+[project template](examples/project/flake.nix):
+
+```sh
+nix flake init -t github:nothumancode/agentix
+nix flake lock
+nix develop -c bash -ec 'tmux -V; gh --version; jq --version'
+nix run . -- -V
+```
+
+The example selects `tmux` and `gh` from `agentix.packages`, adds `jq` from the same
+Nixpkgs revision, and exposes tmux as the project's default package. To use the
+complete Agentix shell instead, set `devShells = agentix.devShells;` in the consuming
+flake. Commit the project's `flake.nix` and `flake.lock` to reuse the same builds
+on other machines.
 
 ## Packages
 
@@ -85,3 +123,15 @@ Nix flakes only see files tracked by git, so `git add` new files before `nix bui
 nix flake check
 nix build .#pi
 ```
+
+## Cache publishing
+
+The [GitHub Actions workflow](.github/workflows/cachix.yml) builds the default
+development shell on a native runner for each supported system. It tests the
+project template against the checkout on each branch. Pushes to `main` and manual
+workflow runs also upload the tested shell profile and its dependencies, including
+all five packaged tools, to the `agentix` cache.
+
+Configure `CACHIX_AUTH_TOKEN` as a repository secret with write access to that
+cache and `CACHIX_PUBLIC_KEY` as a repository variable containing its public
+signing key. Machines that only consume builds do not need the write token.
