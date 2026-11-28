@@ -9,7 +9,7 @@
 #   - writes a bare ~/.claude.json that marks onboarding as done, only when Claude Code has
 #     no global config file yet.
 #
-# Usage: `claudeWrapper = import ./modules/claude-code.nix { inherit pkgs; };`
+# Usage: `claude = import ./modules/claude.nix { inherit pkgs wrap; };`
 # `pkgs` must allow the unfree `claude-code` package.
 {
   pkgs,
@@ -67,16 +67,7 @@ let
     UserPromptSubmit = [
       (tmuxState "working")
     ];
-  }
-  // lib.genAttrs [
-    "PreToolUse"
-    "PostToolUse"
-    "PermissionRequest"
-    "PreCompact"
-    "PostToolUseFailure"
-    "SubagentStart"
-    "SubagentStop"
-  ];
+  };
 
   settings = {
     env = {
