@@ -47,9 +47,8 @@ jobs:
           mkdir "$project"
           cd "$project"
           nix flake init -t "$GITHUB_WORKSPACE"
-          nix flake lock --override-input agentix "path:$GITHUB_WORKSPACE"
-          nix run --no-update-lock-file . -- -V
-          nix develop --no-update-lock-file -c bash -ec 'tmux -V; gh --version; jq --version'
+          nix run --override-input agentix "$GITHUB_WORKSPACE" . -- -V
+          nix develop --override-input agentix "$GITHUB_WORKSPACE" -c bash -ec 'tmux -V; gh --version; jq --version'
 
       - name: Upload the tested shell and its dependencies
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
