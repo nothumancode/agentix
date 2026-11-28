@@ -251,7 +251,15 @@ in
 
     # Additional common languages
     lua_ls.enable = true;
-    marksman.enable = true;
+    marksman = {
+      enable = true;
+      # Avoid bootstrapping the .NET SDK from source on Apple Silicon.
+      package = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (pkgs.marksman.override {
+        dotnetCorePackages = pkgs.dotnetCorePackages // {
+          runtime_9_0 = pkgs.dotnetCorePackages.runtime_9_0-bin;
+        };
+      });
+    };
     dockerls.enable = true;
     terraformls.enable = true;
   };
