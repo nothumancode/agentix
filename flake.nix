@@ -3,6 +3,16 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
     nixvim.url = "github:nix-community/nixvim";
+
+    # MCP servers for Pi (modules/pi.nix).
+    wit = {
+      url = "github:thehumanworks/wit";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    capnshell = {
+      url = "github:thehumanworks/capnshell";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -43,7 +53,12 @@
             secrets = [ "GH_TOKEN" ];
           };
           claude = import ./modules/claude.nix { inherit pkgs wrap; };
-          pi = import ./modules/pi.nix { inherit pkgs wrap; };
+          pi = import ./modules/pi.nix {
+            inherit pkgs wrap;
+            wit = inputs.wit.packages.${system}.default;
+            # capnshell has no build for every system (none for Intel macOS).
+            cns = inputs.capnshell.packages.${system}.default or null;
+          };
         in
         {
           _module.args.pkgs = import inputs.nixpkgs {
