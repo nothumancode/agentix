@@ -16,11 +16,12 @@ With Nix and the Cachix CLI installed, configure each new machine once:
 
 ```sh
 cachix use agentix
-nix develop github:nothumancode/agentix
+nix develop --option always-allow-substitutes true github:nothumancode/agentix
 ```
 
-Nix downloads matching builds from `https://agentix.cachix.org`. A fresh machine still
-downloads the shell and its dependencies. For faster Modal startup, run
+The cache is public. The option lets Nix download even small wrappers that
+otherwise request a local build. Set `always-allow-substitutes = true` in
+`nix.conf` to use that behavior across projects. A fresh machine still downloads the shell and its dependencies. For faster Modal startup, run
 `nix develop --profile /opt/agentix-shell -c true` from the pinned Agentix checkout
 when building the image. Keep the profile and its Nix store paths in the image.
 The tools read Doppler credentials at launch.

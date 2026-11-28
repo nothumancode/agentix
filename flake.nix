@@ -63,7 +63,7 @@
             wit = inputs.wit.packages.${system}.default;
             # The Darwin terminal test looks up ps to read the foreground process group.
             cns =
-              if pkgs.stdenv.isDarwin then
+              if pkgs.stdenv.hostPlatform.isDarwin then
                 cns.overrideAttrs (old: {
                   nativeCheckInputs = old.nativeCheckInputs ++ [ pkgs.darwin.ps ];
                 })
