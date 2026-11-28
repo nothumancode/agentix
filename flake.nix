@@ -1,0 +1,75 @@
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    nixvim.url = "github:nix-community/nixvim";
+  };
+
+  outputs =
+    inputs@{ flake-parts, nixvim, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      systems = [
+        "aarch64-darwin"
+        "x86_64-darwin"
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
+
+      perSystem =
+        {
+          pkgs,
+          system,
+          self',
+          ...
+        }:
+        let
+          editor = nixvim.lib.evalNixvim {
+            inherit system;
+            modules = [ ./modules/neovim.nix ];
+          };
+          ghWrapper = pkgs.writeShellApplication {
+            name = "gh";
+            runtimeInputs = [
+              pkgs.gh
+              pkgs.doppler
+            ];
+            text = ''
+              set -eu
+              exec doppler run \
+                --only-secrets GH_TOKEN \
+                --project vault \
+                --config prd \
+                -- \
+                gh "$@"
+            '';
+          };
+        in
+        {
+          packages.neovim = editor.config.build.package;
+          checks.neovim = editor.config.build.test;
+          devShells.default = pkgs.mkShell {
+            packages = with pkgs; [
+              self'.packages.neovim
+
+              # Shell
+              bash
+
+              # Dev utils
+              git
+              ghWrapper
+              ripgrep
+              fd
+              fzf
+              jq
+              yq-go
+              just
+              tree
+              doppler
+            ];
+
+            env.EDITOR = "nvim";
+            env.VISUAL = "nvim";
+          };
+        };
+    };
+}
