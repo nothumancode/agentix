@@ -3,10 +3,17 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
     nixvim.url = "github:nix-community/nixvim";
+    doppler.url = "github:thehumanworks/doppler-nix";
+    doppler.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs =
-    inputs@{ flake-parts, nixvim, ... }:
+    inputs@{
+      flake-parts,
+      doppler,
+      nixvim,
+      ...
+    }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [
         "aarch64-darwin"
@@ -56,6 +63,8 @@
             packages = with pkgs; [
               self'.packages.tmux
               self'.packages.neovim
+
+              claudeWrapper
 
               # Shell
               bash
