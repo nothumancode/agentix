@@ -3,14 +3,11 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
     nixvim.url = "github:nix-community/nixvim";
-    doppler.url = "github:thehumanworks/doppler-nix";
-    doppler.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs =
     inputs@{
       flake-parts,
-      doppler,
       nixvim,
       ...
     }:
@@ -38,40 +35,32 @@
           tmux = import ./modules/tmux.nix {
             inherit pkgs;
           };
-          ghWrapper = pkgs.writeShellApplication {
-            name = "gh";
-            runtimeInputs = [
-              pkgs.gh
-              pkgs.doppler
-            ];
-            text = ''
-              set -eu
-              exec doppler run \
-                --only-secrets GH_TOKEN \
-                --project vault \
-                --config prd \
-                -- \
-                gh "$@"
-            '';
+          wrap = import ./modules/doppler.nix { inherit pkgs; };
+          gh = wrap {
+            package = pkgs.gh;
+            project = "vault";
+            config = "prd";
+            secrets = [ "GH_TOKEN" ];
           };
+          pi = import ./modules/pi.nix { inherit pkgs wrap; };
         in
         {
           packages = {
-            inherit neovim tmux;
+            inherit neovim tmux gh pi;
           };
           devShells.default = pkgs.mkShell {
             packages = with pkgs; [
               self'.packages.tmux
               self'.packages.neovim
 
-              claudeWrapper
+              self'.packages.pi
 
               # Shell
               bash
 
               # Dev utils
               git
-              ghWrapper
+              self'.packages.gh
               ripgrep
               fd
               fzf
