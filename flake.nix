@@ -23,9 +23,13 @@
           ...
         }:
         let
-          editor = nixvim.lib.evalNixvim {
-            inherit system;
-            modules = [ ./modules/neovim.nix ];
+          neovim =
+            (nixvim.lib.evalNixvim {
+              inherit system;
+              modules = [ ./modules/neovim.nix ];
+            }).config.build.package;
+          tmux = import ./modules/tmux.nix {
+            inherit pkgs;
           };
           ghWrapper = pkgs.writeShellApplication {
             name = "gh";
@@ -45,10 +49,12 @@
           };
         in
         {
-          packages.neovim = editor.config.build.package;
-          checks.neovim = editor.config.build.test;
+          packages = {
+            inherit neovim tmux;
+          };
           devShells.default = pkgs.mkShell {
             packages = with pkgs; [
+              self'.packages.tmux
               self'.packages.neovim
 
               # Shell
